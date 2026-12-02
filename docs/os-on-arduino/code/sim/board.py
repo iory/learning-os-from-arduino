@@ -22,6 +22,7 @@
 from __future__ import annotations
 
 import argparse
+import contextlib
 import http.server
 import json
 import os
@@ -231,6 +232,18 @@ class Qmp:
             raise RuntimeError(reply["error"].get("desc", "QMP error"))
         return reply["return"]
 
+    def close(self) -> None:
+        """エミュレータを止めた後に呼ぶ。送り損ねたコマンドは捨てる.
+
+        止めた直後もポーリングのスレッドがコマンドを書くことがあり、Windows では
+        その送信が失敗してバッファに残る。閉じずにおくと、Python の終了時に
+        makefile() のファイルがそれを送り直そうとして ConnectionResetError を出す。
+        close() は flush に失敗しても下のソケットまで閉じるので、送り直しは起きない。
+        """
+        with contextlib.suppress(OSError):
+            self.file.close()
+        self.sock.close()
+
 
 def _xp_values(text: str) -> list[int]:
     """xp の出力（"0000000020000240: 0x00 0x3f ..."）から値だけを取り出す。"""
@@ -252,6 +265,7 @@ class QemuBackend:
         self.elf, self.qemu, self.icount = elf, qemu, icount
         self.monitor_port, self.uart_port = monitor_port, uart_port
         self.proc: subprocess.Popen | None = None
+        self.qmp: Qmp | None = None
 
     def start(self) -> None:
         cmd = [str(self.qemu), "-M", emulator_process.QEMU_MACHINE, "-kernel", str(self.elf),
@@ -280,6 +294,9 @@ class QemuBackend:
     def stop(self) -> None:
         emulator_process.stop(self.proc)
         self.proc = None
+        if self.qmp is not None:
+            self.qmp.close()
+            self.qmp = None
 
 
 class Board:
