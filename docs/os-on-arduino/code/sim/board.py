@@ -106,7 +106,7 @@ class Monitor:
                 last = exc
                 time.sleep(0.2)
         else:
-            raise RuntimeError(f"Renode の Monitor につながらない: {last}")
+            raise RuntimeError(f"cannot connect to the Renode monitor: {last}")
         self.sock.settimeout(10.0)
         self.lock = threading.Lock()
         self._read_until_prompt()
@@ -116,7 +116,7 @@ class Monitor:
         while not self.PROMPT.search(buf):
             chunk = self.sock.recv(65536)
             if not chunk:
-                raise RuntimeError("Monitor の接続が切れた")
+                raise RuntimeError("Renode monitor connection closed")
             buf += chunk
         return buf.decode("utf-8", "replace")
 
@@ -144,7 +144,7 @@ def _connect(port: int, what: str, timeout: float = 30.0) -> socket.socket:
         except OSError as exc:
             last = exc
             time.sleep(0.2)
-    raise RuntimeError(f"{what} につながらない: {last}")
+    raise RuntimeError(f"cannot connect to {what}: {last}")
 
 
 class RenodeBackend:
@@ -182,7 +182,7 @@ class RenodeBackend:
     def connect(self) -> socket.socket:
         # Renode は Monitor が先に立ち上がり、UART のソケットはスクリプト実行後
         self.monitor = Monitor(self.monitor_port)
-        return _connect(self.uart_port, "Renode の UART")
+        return _connect(self.uart_port, "Renode UART")
 
     def read_bytes(self, addr: int, n: int) -> list[int]:
         out = self.monitor.command(f"sysbus ReadBytes {hex(addr)} {n}")
@@ -202,7 +202,7 @@ class Qmp:
     """QEMU の QMP（JSON の Monitor）で HMP コマンドを一往復させる."""
 
     def __init__(self, port: int):
-        self.sock = _connect(port, "QEMU の QMP")
+        self.sock = _connect(port, "QEMU QMP")
         self.sock.settimeout(10.0)
         self.file = self.sock.makefile("rw", encoding="utf-8")
         self.lock = threading.Lock()
@@ -212,7 +212,7 @@ class Qmp:
     def _recv(self) -> dict:
         line = self.file.readline()
         if not line:
-            raise RuntimeError("QMP の接続が切れた")
+            raise RuntimeError("QMP connection closed")
         return json.loads(line)
 
     def _call(self, msg: dict) -> dict:
@@ -266,7 +266,7 @@ class QemuBackend:
 
     def connect(self) -> socket.socket:
         # QEMU は UART (wait=on) につながるまで起動を止めているので、UART が先
-        uart = _connect(self.uart_port, "QEMU の UART")
+        uart = _connect(self.uart_port, "QEMU UART")
         self.qmp = Qmp(self.monitor_port)
         return uart
 
@@ -393,20 +393,20 @@ class Board:
 def add_emulator_args(parser: argparse.ArgumentParser) -> None:
     """board.py と record.py で共通のエミュレータ指定。"""
     parser.add_argument("--emulator", choices=["qemu", "renode"], default="qemu",
-                        help="使うエミュレータ（既定: qemu）")
+                        help="emulator to use (default: qemu)")
     parser.add_argument("--renode", type=Path,
                         default=Path(os.environ.get("RENODE", "renode")),
-                        help="renode 実行ファイル")
+                        help="renode executable")
     parser.add_argument("--repl", default=str(HERE / "unor4_board.repl"))
     parser.add_argument("--uart", default="sci9",
-                        help="(renode) Serial が出てくる SCI チャネル。"
-                             "Renode の RA4M1 は R4 Minima 定義なので実機と番号が違う")
+                        help="(renode) SCI channel that Serial is wired to. Renode's RA4M1 "
+                             "is the R4 Minima definition, so it differs from the real board")
     parser.add_argument("--qemu", type=Path,
-                        help="(qemu) arduino-uno-r4 マシン入りの qemu-system-arm"
-                             "（既定: $QEMU → ~/qemu-unor4 → PATH の順に探す）")
+                        help="(qemu) qemu-system-arm with the arduino-uno-r4 machine "
+                             "(default: search $QEMU, ~/qemu-unor4, then PATH)")
     parser.add_argument("--icount", default=emulator_process.QEMU_ICOUNT,
-                        help="(qemu) -icount の値（既定: 実機と同じ 48 MHz 相当で、実時間に"
-                             "合わせる）。空にするとホストの速さで走る")
+                        help="(qemu) value for -icount (default: about 48 MHz like the real "
+                             "board, paced to real time); empty runs at host speed")
 
 
 def make_backend(args, elf: Path, monitor_port: int, uart_port: int):
@@ -485,11 +485,12 @@ def make_handler(board: Board, title: str):
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(
+        description="Run a chapter's firmware on a virtual UNO R4 WiFi in the browser")
     parser.add_argument("--chapter", type=Path, required=True,
-                        help="章のディレクトリ (例: ../04_scheduler)")
+                        help="chapter directory (e.g. ../04_scheduler)")
     parser.add_argument("--elf", type=Path,
-                        help="ファームウェアを直接指定する (既定: 章の sim ビルド)")
+                        help="firmware to run (default: the chapter's sim build)")
     add_emulator_args(parser)
     parser.add_argument("--http-port", type=int, default=8080)
     parser.add_argument("--monitor-port", type=int, default=13456)
@@ -501,15 +502,15 @@ def main() -> int:
     if not elf.exists():
         hint = f"  cd {args.chapter} && pio run -e sim"
         if (args.chapter / ".pio/build/uno_r4_wifi/firmware.elf").exists():
-            hint += ("\n（実機向けのビルドはありますが、エミュレータには USB が"
-                     "無いので sim 環境のビルドが要ります）")
-        print(f"ファームウェアが見つかりません: {elf}\n{hint}", file=sys.stderr)
+            hint += ("\n(there is a build for the real board, but the emulator has no "
+                     "USB, so it needs the sim build)")
+        print(f"firmware not found: {elf}\n{hint}", file=sys.stderr)
         return 1
 
     board = Board(elf, make_backend(args, elf, args.monitor_port, args.uart_port))
     if board.fb_addr is None:
-        print("注意: LED マトリクスのフレームバッファが見つからないので、"
-              "マトリクス表示は無効になります。", file=sys.stderr)
+        print("warning: LED matrix framebuffer not found; "
+              "the matrix display is disabled.", file=sys.stderr)
     board.start()
 
     class Server(http.server.ThreadingHTTPServer):
@@ -524,10 +525,10 @@ def main() -> int:
     server = Server(
         ("127.0.0.1", args.http_port),
         make_handler(board, args.chapter.resolve().name))
-    print(f"仮想 UNO R4 WiFi: http://127.0.0.1:{args.http_port}")
+    print(f"virtual UNO R4 WiFi: http://127.0.0.1:{args.http_port}")
     print(f"  firmware: {elf}")
     print(f"  emulator: {board.backend.name}")
-    print("  終了は Ctrl-C")
+    print("  press Ctrl-C to quit")
     try:
         server.serve_forever()
     except KeyboardInterrupt:

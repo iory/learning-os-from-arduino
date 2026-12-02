@@ -67,26 +67,26 @@ def find_qemu(explicit: str | os.PathLike | None = None) -> tuple[str | None, st
     tried: list[str] = []
     for cand in _qemu_candidates(explicit):
         if not cand.is_file():
-            tried.append(f"  {cand}: ありません")
+            tried.append(f"  {cand}: not found")
             continue
         try:
             machines = subprocess.run([str(cand), "-machine", "help"], capture_output=True,
                                       text=True, timeout=30).stdout
         except (OSError, subprocess.TimeoutExpired) as exc:
-            tried.append(f"  {cand}: 実行できません（{exc}）")
+            tried.append(f"  {cand}: cannot run ({exc})")
             continue
         if any(line.split()[:1] == [QEMU_MACHINE] for line in machines.splitlines()):
             return str(cand), ""
-        tried.append(f"  {cand}: {QEMU_MACHINE} マシンがありません（本家の QEMU）")
+        tried.append(f"  {cand}: no {QEMU_MACHINE} machine (upstream QEMU)")
     why = "\n".join([
-        f"{QEMU_MACHINE} マシン入りの qemu-system-arm が見つかりません。",
+        f"qemu-system-arm with the {QEMU_MACHINE} machine not found.",
         *tried,
         "",
-        "インストール手順（サポートサイト）:",
+        "How to install (support site):",
         f"  {QEMU_INSTALL_GUIDE}",
-        f"{QEMU_HOME} に展開すれば自動で見つかります。別の場所に置いたときは",
-        "--qemu か環境変数 QEMU で指定してください。",
-        "Renode を使う場合は --emulator renode を付けてください。",
+        f"Extract it to {QEMU_HOME} and it is found automatically. If you put it elsewhere,",
+        "pass --qemu or set the QEMU environment variable.",
+        "To use Renode instead, add --emulator renode.",
     ])
     return None, why
 

@@ -90,9 +90,9 @@ def parse_crop(spec: str) -> tuple[int, int, int, int]:
     try:
         x0, y0, x1, y1 = (int(v) for v in spec.split(","))
     except ValueError:
-        raise argparse.ArgumentTypeError(f"x0,y0,x1,y1 の形で指定してください: {spec!r}") from None
+        raise argparse.ArgumentTypeError(f"expected x0,y0,x1,y1: {spec!r}") from None
     if x1 <= x0 or y1 <= y0:
-        raise argparse.ArgumentTypeError(f"範囲が空です: {spec!r}")
+        raise argparse.ArgumentTypeError(f"empty region: {spec!r}")
     return x0, y0, x1, y1
 
 
@@ -100,11 +100,11 @@ def parse_send_at(spec: str) -> tuple[float, str]:
     """"6:kill 3" → (6.0, "kill 3")。録り始めてからの秒数とコマンド。"""
     sec, sep, cmd = spec.partition(":")
     if not sep or not cmd:
-        raise argparse.ArgumentTypeError(f"秒数:コマンド の形で指定してください: {spec!r}")
+        raise argparse.ArgumentTypeError(f"expected SECONDS:COMMAND: {spec!r}")
     try:
         return float(sec), cmd
     except ValueError:
-        raise argparse.ArgumentTypeError(f"秒数が数値ではありません: {spec!r}") from None
+        raise argparse.ArgumentTypeError(f"SECONDS is not a number: {spec!r}") from None
 
 
 def draw_caption(frame: Image.Image, text: str) -> None:
@@ -128,10 +128,10 @@ def find_mono_font(explicit: Path | None) -> Path:
         if c and c.is_file():
             return c
     raise SystemExit(
-        "シリアル画面に使う等幅フォントが見つかりません。探した場所:\n  "
+        "monospace font for the serial console not found. Looked in:\n  "
         + "\n  ".join(str(c) for c in cands)
-        + "\n--font で .ttf / .ttc を渡してください"
-          "（Ubuntu なら sudo apt install fonts-dejavu-core）。")
+        + "\nPass a .ttf / .ttc with --font"
+          " (on Ubuntu: sudo apt install fonts-dejavu-core).")
 
 
 def draw_serial(panel_size: tuple[int, int], text: str, sent: list[str],
@@ -177,34 +177,34 @@ def add_glow(canvas: Image.Image, sprites: tuple[Image.Image, Image.Image],
 
 
 def main() -> int:
-    ap = argparse.ArgumentParser(description="仮想ボードの動きを GIF に録る")
+    ap = argparse.ArgumentParser(description="Record the virtual board as a GIF")
     ap.add_argument("--chapter", type=Path, required=True)
     ap.add_argument("--out", type=Path, default=Path("board.gif"))
     ap.add_argument("--seconds", type=float, default=8.0)
     ap.add_argument("--fps", type=int, default=10)
-    ap.add_argument("--width", type=int, default=560, help="GIF の横幅")
-    ap.add_argument("--colors", type=int, default=64, help="GIF の色数")
+    ap.add_argument("--width", type=int, default=560, help="GIF width (px)")
+    ap.add_argument("--colors", type=int, default=64, help="number of colors in the GIF")
     ap.add_argument("--crop", type=parse_crop, default=CROP, metavar="x0,y0,x1,y1",
-                    help="写真（1600x1200）のどこを切り出すか。既定は基板全体。"
-                         "D13 だけを大きく見せるなら 430,170,1030,620 など")
+                    help="region of the board photo (1600x1200) to crop; default is the "
+                         "whole board. To zoom in on D13, use e.g. 430,170,1030,620")
     ap.add_argument("--warmup", type=float, default=6.0,
-                    help="録り始めるまでの待ち時間（起動を待つ）")
+                    help="seconds to wait before recording (lets the firmware boot)")
     ap.add_argument("--send", action="append", default=[],
-                    help="録る前に送るコマンド（複数指定できる）")
+                    help="command to send before recording (repeatable)")
     ap.add_argument("--send-at", type=parse_send_at, action="append", default=[],
-                    metavar="秒:コマンド",
-                    help="録っている途中で送るコマンド（例: '6:kill 3'）。GIF の下に表示する")
+                    metavar="SECONDS:COMMAND",
+                    help="command to send while recording (e.g. '6:kill 3'); shown below the GIF")
     ap.add_argument("--serial", action="store_true",
-                    help="シリアルの画面を並べる（既定は基板の下）")
+                    help="show the serial console next to the board (below it by default)")
     ap.add_argument("--serial-layout", choices=["below", "right"], default="below")
     ap.add_argument("--serial-width", type=int, default=380,
-                    help="右に並べるときのシリアル画面の横幅（px）")
+                    help="width (px) of the serial console when placed on the right")
     ap.add_argument("--serial-lines", type=int, default=9,
-                    help="下に並べるときのシリアル画面の行数")
+                    help="number of serial console lines when placed below")
     ap.add_argument("--serial-font-size", type=int, default=13)
-    ap.add_argument("--font", type=Path, help="シリアル画面の等幅フォント（.ttf / .ttc）")
+    ap.add_argument("--font", type=Path, help="monospace font for the serial console (.ttf / .ttc)")
     ap.add_argument("--meta", type=Path,
-                    help="LED の位置・送ったコマンド・各コマの状態を書く JSON（check_gif.py 用）")
+                    help="write LED positions, sent commands and per-frame state as JSON (for check_gif.py)")
     board_mod.add_emulator_args(ap)
     args = ap.parse_args()
     emulator_process.install_signal_handlers()
