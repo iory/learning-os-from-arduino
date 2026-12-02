@@ -211,7 +211,7 @@ def main() -> int:
 
     elf = args.chapter / ".pio/build/sim/firmware.elf"
     if not elf.exists():
-        print(f"ファームウェアが見つかりません: {elf}\n"
+        print(f"firmware not found: {elf}\n"
               f"  cd {args.chapter} && pio run -e sim", file=sys.stderr)
         return 1
 
@@ -285,7 +285,7 @@ def main() -> int:
         args, elf, board_mod.free_port(), board_mod.free_port()),
         poll_interval=min(0.05, 1.0 / (4 * args.fps)))
     if bd.fb_addr is None:
-        print("注意: フレームバッファが見つからないので、マトリクスは消灯のままです。",
+        print("warning: LED matrix framebuffer not found; the matrix stays off.",
               file=sys.stderr)
     bd.start()
     try:
@@ -329,7 +329,7 @@ def main() -> int:
         bd.stop()
 
     if not frames:
-        print("フレームが 1 枚も録れませんでした", file=sys.stderr)
+        print("no frames were recorded", file=sys.stderr)
         return 1
     # 各コマの表示時間は、実際に撮った時刻の差から決める（描画が間に合わず fps を
     # 下回っても、GIF が実時間より速く再生されないように）。GIF は 10ms 単位なので、
@@ -341,7 +341,7 @@ def main() -> int:
     frames[0].save(args.out, save_all=True, append_images=frames[1:],
                    duration=durations, loop=0, optimize=True)
     size_mb = args.out.stat().st_size / 1024 / 1024
-    print(f"{args.out} : {len(frames)} フレーム, {size_mb:.1f} MB")
+    print(f"{args.out} : {len(frames)} frames, {size_mb:.1f} MB")
     if args.meta:
         glow_r = {"matrix": px_glow[1].width / 2 * scale, "d13": d13_glow[1].width / 2 * scale}
         meta = {
