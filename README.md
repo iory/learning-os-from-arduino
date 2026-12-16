@@ -10,6 +10,7 @@ cd learning-os-from-arduino/docs/os-on-arduino/code
 
 - **サポートページ**（環境構築・章ごとの動作確認・四脚ロボット JEFY・FAQ）: https://iory.github.io/build-your-own-arduino-rtos/
 - **正誤表**: https://iory.github.io/build-your-own-arduino-rtos/errata.html
+- **UNO R4 Minima で読む**（WiFi 版との章ごとの対応表）: https://iory.github.io/build-your-own-arduino-rtos/getting-started/minima.html
 - **質問・誤りの報告**: https://github.com/iory/build-your-own-arduino-rtos/issues
 
 > [!NOTE]
