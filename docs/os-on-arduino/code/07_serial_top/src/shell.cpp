@@ -225,12 +225,16 @@ void shell_task(void)
         cmd_pos = 0;
         memset(cmd_buf, 0, CMD_BUF_SIZE);
 
-        while (1) {
-            if (Serial.available()) {
+        bool entered = false;
+        while (!entered) {
+            // 届いている文字はまとめて読む。1 周に 1 文字だと、間に画面の描き直し
+            // （UART の速さによっては数百 ms〜数秒）が挟まって、コマンドが遅れて届く
+            while (Serial.available()) {
                 char ch = Serial.read();
 
                 if (ch == '\r' || ch == '\n') {
                     if (!top_on) Serial.println();
+                    entered = true;
                     break;
                 } else if (ch == '\b' || ch == 127) {
                     if (cmd_pos > 0) {
@@ -243,6 +247,7 @@ void shell_task(void)
                     Serial.print(ch);
                 }
             }
+            if (entered) break;
             if (top_on && monitor_get_sample_count() != top_drawn) {
                 top_drawn = monitor_get_sample_count();
                 top_view_draw(last_msg, cmd_buf);

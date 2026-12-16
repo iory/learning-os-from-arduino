@@ -243,6 +243,26 @@ CHAPTERS: list[Chapter] = [
         capture=10.0,
     ),
     Chapter(
+        "07_serial_top",
+        title="第7章 シリアル top 版（書籍未掲載。マトリクスの代わりに端末へ htop 風の画面）",
+        # 既定の env は UNO R4 Minima 向け。この検査は本書のボード（WiFi）で行う
+        env="uno_r4_wifi",
+        watch=[
+            "起動するとすぐ端末に htop 風の画面が出て、0.5 秒ごとに描き直される",
+            "CPU メーターと直近 30 秒の負荷の履歴、タスクごとの CPU% とスタックの深さ",
+            "kill 3 で Heavy が STOPPED になり、CPU の棒と履歴が下がる",
+        ],
+        try_cmds=["kill 3", "kill 2", "exec 2", "exec 3", "q", "ps", "top"],
+        send=["kill 3", "sleep:1.5", "q", "ps"],
+        checks=[
+            Check(r"CPU\x1b\[0m\[", "起動するとすぐ top の画面（CPU メーター）が出る"),
+            Check(r"Task 3 \(Heavy\) suspended\.", "top の表示中に kill を打てる"),
+            Check(r"Heavy\s+\x1b\[33mSTOPPED", "止めたタスクが STOPPED になる"),
+            Check(r"ID\s+NAME\s+STATE", "q で top を抜けると、ps がいつもの表を出す"),
+        ],
+        capture=10.0,
+    ),
+    Chapter(
         "08_interpreter",
         title="本編 第8章 簡易インタプリタ",
         watch=[
