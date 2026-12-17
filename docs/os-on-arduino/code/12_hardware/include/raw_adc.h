@@ -4,7 +4,6 @@
 #ifndef RAW_ADC_H
 #define RAW_ADC_H
 
-#include <Arduino.h>
 #include <Arduino.h>   // R_GPT0 / R_ADC0 などのレジスタ定義はここから来る
 
 /**

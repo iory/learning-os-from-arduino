@@ -4,8 +4,6 @@
 #ifndef HARDWARE_PWM_H
 #define HARDWARE_PWM_H
 
-#include <Arduino.h>
-
 // RA4M1 GPTレジスタ定義
 // Renesas FSP ヘッダから利用可能
 #include <Arduino.h>   // R_GPT0 / R_ADC0 などのレジスタ定義はここから来る
